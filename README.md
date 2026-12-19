@@ -14,6 +14,11 @@
 [![Presentation Video](https://img.shields.io/badge/Presentation-Video-9333ea.svg)](https://aclanthology.org/2026.emnlp-main.553.mp4)
 [![arXiv](https://img.shields.io/badge/arXiv-2606.05917-b31b1b.svg)](https://arxiv.org/abs/2606.05917)
 [![Hugging Face Space](https://img.shields.io/badge/%F0%9F%A4%97%20HF%20Space-Live%20Demo-f59e0b.svg)](https://huggingface.co/spaces/chengpingan/long-video-qa-memory-compression)
+[![HF Result Dataset](https://img.shields.io/badge/HF%20Dataset-Results%20Tables-ff9d00?logo=huggingface&logoColor=white)](https://huggingface.co/datasets/chengpingan/long-video-qa-memory-compression-results)
+[![Zenodo DOI](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.25411830-1682d4?logo=zenodo&logoColor=white)](https://doi.org/10.5281/zenodo.25411830)
+[![ModelScope Mirror](https://img.shields.io/badge/ModelScope-Results%20Mirror-624aff)](https://modelscope.cn/datasets/pingan1112321/long-video-qa-memory-compression-results)
+[![Kaggle Dataset](https://img.shields.io/badge/Kaggle-Results%20Dataset-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/datasets/burkina/memorycard-long-video-qa-results)
+[![Kaggle Starter Notebook](https://img.shields.io/badge/Kaggle-Starter%20Notebook-20BEFF?logo=kaggle&logoColor=white)](https://www.kaggle.com/code/burkina/starter-memorycard-multimodal-budget-latency)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a.svg)](LICENSE)
 
 </div>
@@ -46,6 +51,7 @@ memorycard-demo --out outputs/memorycard_demo
 - **MemoryCard 方法**：无需额外训练（training-free），以**问题无关（question-agnostic）**的方式一次性自读整段视频与对齐 ASR 字幕，将视频划分为 `16–32` 个语义连贯的事件片段并分配 `128` 张关键帧；通过将**时间区间、事件主题（Topic）与严格中点对齐的语音内容（Heard）**直接渲染到每张关键帧顶部的 `120 px` 标题条上，生成统一的图像 **Memory Card**（不消耗额外文本 Token）。
 - **多分辨率检索与时序重排**：在线问答时，使用 **LongCLIP-L** 检索 `44` 张记忆卡，按 **`4H (W/2) + 8M (W/4) + 32L (W/8)`** 分配分辨率并恢复原始时间顺序——相比 8 帧高分辨率基线仅增加 **+3.3%** 视觉 Token（2,852 vs 2,760），即可覆盖 **5.5×** 事件线索。
 - **核心收益**：在冻结的 **Qwen2-VL-7B / Qwen3-VL-8B / MiniCPM-V-4.5** 上全面提点，其中 **MiniCPM-V-4.5 + MemoryCard** 在 **Video-MME** 达到 **67.2%**（+7.3）、**MLVU** 达到 **69.4%**（+12.4，**相对提升 +21.8%**）、**LongVideoBench** 达到 **62.0%**（+6.4）；在线单题推理延迟由 `39.7s` 降至 **`8.75s`**（**4.5× 加速**，单视频约 **9 题**即摊平一次性建库成本）。
+- **直达入口**：[项目主页](https://neuir.github.io/MemoryCard/) · [交互式 HF Space](https://huggingface.co/spaces/chengpingan/long-video-qa-memory-compression) · [HF 结果数据集](https://huggingface.co/datasets/chengpingan/long-video-qa-memory-compression-results) · [Zenodo 永久 DOI](https://doi.org/10.5281/zenodo.25411830) · [ModelScope 魔搭镜像](https://modelscope.cn/datasets/pingan1112321/long-video-qa-memory-compression-results) · [Kaggle 数据集](https://www.kaggle.com/datasets/burkina/memorycard-long-video-qa-results) · [Kaggle 入门 Notebook](https://www.kaggle.com/code/burkina/starter-memorycard-multimodal-budget-latency)
 
 ### 零 GPU 30 秒本地一键体验
 ```bash
@@ -127,6 +133,20 @@ All answering VLM backbones remain **completely frozen**. MemoryCard delivers co
 | **Online Per-Question QA (MemoryCard)** | **8.75 s / q** | `47.2 ms` LongCLIP-L retrieval + `8.7 s` answering (**4.5× faster** than Direct Video's `39.7 s / q`; **~9-question** break-even) |
 | **Multi-Resolution Budget (Table 12)** | **2,852 tokens** | `4H+8M+32L` (`44` cards) = **+3.3%** visual tokens vs `8H` (`2,760` tokens) for **5.5×** event coverage (`64.7` vs `60.4`) |
 | **Chronological Reordering (Table 13)** | **0 extra cost** | Restoring original temporal order beats relevance-rank order across all 3 backbones (`+2.1` to `+2.8` pts on Video-MME) |
+
+---
+
+## Released Resources & Mirrors
+
+All verified EMNLP 2026 benchmark, ablation, and runtime result tables (Tables 1, 2, 5–6, 7, 12, and 13 CSVs + synthetic MemoryCard schema fixture, MIT licensed; no raw third-party videos redistributed) and interactive demos are mirrored across permanent open platforms:
+
+| Resource | Description | Link |
+| :--- | :--- | :--- |
+| **Hugging Face Result Dataset** | Verified EMNLP 2026 CSV result tables & synthetic card schema fixture (`MIT`). | [🤗 long-video-qa-memory-compression-results](https://huggingface.co/datasets/chengpingan/long-video-qa-memory-compression-results) |
+| **Zenodo Permanent Archive** | Archival snapshot with citable persistent DOI (`10.5281/zenodo.25411830`). | [Zenodo DOI](https://doi.org/10.5281/zenodo.25411830) |
+| **ModelScope (魔搭) Mirror** | Public China mirror of the verified result tables & schema fixture. | [ModelScope Dataset](https://modelscope.cn/datasets/pingan1112321/long-video-qa-memory-compression-results) |
+| **Kaggle Dataset & Notebook** | Public Kaggle result dataset plus an executable multi-resolution budget & latency analysis notebook. | [Kaggle Dataset](https://www.kaggle.com/datasets/burkina/memorycard-long-video-qa-results) · [Starter Notebook](https://www.kaggle.com/code/burkina/starter-memorycard-multimodal-budget-latency) |
+| **Interactive Demos & Pages** | Live zero-GPU browser Space, Colab quickstart, and project page. | [🤗 HF Space](https://huggingface.co/spaces/chengpingan/long-video-qa-memory-compression) · [Project Page](https://neuir.github.io/MemoryCard/) · [Colab Quickstart](https://colab.research.google.com/github/NEUIR/MemoryCard/blob/main/notebooks/MemoryCard_Quickstart.ipynb) |
 
 ---
 
