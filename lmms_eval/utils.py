@@ -625,6 +625,28 @@ def import_function(loader, node):
     return function
 
 
+_YAML_ENV_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}")
+
+
+def _expand_yaml_env_vars(value):
+    """Expand ``${VAR:-default}`` and ``${VAR}`` inside YAML dataset path values."""
+    if isinstance(value, str):
+        def _repl(match):
+            var_name = match.group(1)
+            default_val = match.group(2)
+            env_val = os.environ.get(var_name)
+            if env_val:
+                return env_val
+            return default_val if default_val is not None else match.group(0)
+
+        return _YAML_ENV_VAR_RE.sub(_repl, value)
+    if isinstance(value, dict):
+        return {k: _expand_yaml_env_vars(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_expand_yaml_env_vars(v) for v in value]
+    return value
+
+
 def load_yaml_config(yaml_path=None, yaml_config=None, yaml_dir=None, mode="full"):
     if mode == "simple":
         constructor_fn = ignore_constructor
@@ -668,7 +690,11 @@ def load_yaml_config(yaml_path=None, yaml_config=None, yaml_dir=None, mode="full
                 raise ex
 
         final_yaml_config.update(yaml_config)
+        if isinstance(final_yaml_config.get("dataset_kwargs"), dict):
+            final_yaml_config["dataset_kwargs"] = _expand_yaml_env_vars(final_yaml_config["dataset_kwargs"])
         return final_yaml_config
+    if isinstance(yaml_config.get("dataset_kwargs"), dict):
+        yaml_config["dataset_kwargs"] = _expand_yaml_env_vars(yaml_config["dataset_kwargs"])
     return yaml_config
 
 

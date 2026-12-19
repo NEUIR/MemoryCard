@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Project / script paths
-MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-/path/to/MemoryCard}"
+MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 PYTHON_BIN="${PYTHON_BIN:-python}"
-STEP1_PY="${STEP1_PY:-${MEMORYCARD_ROOT}/memorycard/build_memory/extract_asr.py}"
+STEP1_PY="${STEP1_PY:-${MEMORYCARD_ROOT}/scripts/build_memory/extract_asr.py}"
 ASR_REPO_DIR="${ASR_REPO_DIR:-/path/to/Qwen3-ASR-main}"
 
 # Model paths
 QWEN3_ASR_MODEL_DIR="${QWEN3_ASR_MODEL_DIR:-/path/to/Qwen3-ASR-1.7B}"
 FORCED_ALIGNER_MODEL_DIR="${FORCED_ALIGNER_MODEL_DIR:-/path/to/Qwen3-ForcedAligner-0.6B}"
 
-# Data paths
-# Note: the current ASR script expects a JSONL annotation file.
+# Data paths (supports both .jsonl and .parquet manifests)
 DATA_JSONL="${DATA_JSONL:-/path/to/Video-MME/test-00000-of-00001.jsonl}"
 VIDEO_DATA_DIR="${VIDEO_DATA_DIR:-/path/to/Video-MME/data}"
 
@@ -109,7 +110,7 @@ for i in "${!ASR_GPUS[@]}"; do
     --batch_size "${BATCH_SIZE}" \
     --max_new_tokens "${MAX_NEW_TOKENS}" \
     --audio_timeout_sec "${AUDIO_TIMEOUT_SEC}" \
-    "${EXTRA_ARGS[@]}" \
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     > "${LOG_DIR}/step1_worker${WORKER_ID}.log" 2>&1 &
 
   PIDS+=($!)

@@ -27,23 +27,7 @@ warnings.filterwarnings("ignore")
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-import sys
-_LONGCLIP_REPO = os.environ.get(
-    "LONGCLIP_REPO",
-    "/Long-CLIP-main",
-)
-sys.path.append(_LONGCLIP_REPO)
-from model import longclip
-
-_LONGCLIP_CKPT = os.environ.get(
-    "LONGCLIP_CKPT",
-    "/LongCLIP-L",
-)
-if os.path.isdir(_LONGCLIP_CKPT):
-    _resolved_ckpt = os.path.join(_LONGCLIP_CKPT, "longclip-L.pt")
-else:
-    _resolved_ckpt = _LONGCLIP_CKPT
-clip_model, clip_processor = longclip.load(_resolved_ckpt, device=device)
+from memorycard.longclip_loader import load_longclip_lazy
 
 
 def TextImageMatching(text, images, task=None, tau=1.0):
@@ -70,7 +54,8 @@ def TextImageMatching(text, images, task=None, tau=1.0):
     else:
         raise ValueError(f"unsupport task: {task!r}")
 
-    with torch.no_grad(), torch.cuda.amp.autocast():
+    longclip, clip_model, clip_processor = load_longclip_lazy(device=device)
+    with torch.no_grad(), torch.amp.autocast("cuda", enabled=(str(device).startswith("cuda"))):
         text = longclip.tokenize([question]).to(device)
         images = torch.stack([clip_processor(Image.fromarray(image)) for image in images]).to(device)
         image_features = clip_model.encode_image(images)
@@ -170,13 +155,11 @@ def _dump_retrieval_overview(
         canvas = Image.new("RGB", (canvas_w, canvas_h), (245, 245, 247))
 
         from PIL import ImageDraw, ImageFont
+        from memorycard.cards import get_font
         draw = ImageDraw.Draw(canvas)
-        try:
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
-            label_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
-            tag_font   = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 11)
-        except Exception:
-            title_font = label_font = tag_font = ImageFont.load_default()
+        title_font = get_font(18, bold=True)
+        label_font = get_font(14, bold=True)
+        tag_font   = get_font(11, bold=False)
 
         title = f"vid={video_id_hint}  picked={len(high_imgs)}H+{len(mid_imgs)}M+{len(low_imgs)}L"
         if question_hint:
@@ -502,14 +485,14 @@ class MiniCPM_V_MLVU(lmms):
                 width, height = pil_pool[0].size
                 for idx in indices[:self.high_frames]:
                     visual_tmp[idx] = pil_pool[idx].resize(
-                        (width // 2, height // 2), Image.Resampling.LANCZOS)
+                        (max(1, width // 2), max(1, height // 2)), Image.Resampling.LANCZOS)
                 for idx in indices[self.high_frames: self.high_frames + self.mid_frames]:
                     visual_tmp[idx] = pil_pool[idx].resize(
-                        (width // 4, height // 4), Image.Resampling.LANCZOS)
+                        (max(1, width // 4), max(1, height // 4)), Image.Resampling.LANCZOS)
                 for idx in indices[self.high_frames + self.mid_frames:
                                    self.high_frames + self.mid_frames + self.low_frames]:
                     visual_tmp[idx] = pil_pool[idx].resize(
-                        (width // 8, height // 8), Image.Resampling.LANCZOS)
+                        (max(1, width // 8), max(1, height // 8)), Image.Resampling.LANCZOS)
 
                 if self.debug_dump_dir and self._rank == 0:
                     self._dump_seen += 1
@@ -533,7 +516,7 @@ class MiniCPM_V_MLVU(lmms):
                     pool = pool[sorted(random.sample(range(len(pool)), self.sample_frames))]
                 h_, w_, _ = pool[0].shape
                 frames_for_lm = [Image.fromarray(v).convert("RGB").resize(
-                    (w_ // 2, h_ // 2), Image.Resampling.LANCZOS) for v in pool]
+                    (max(1, w_ // 2), max(1, h_ // 2)), Image.Resampling.LANCZOS) for v in pool]
 
             msgs = [{"role": "user", "content": frames_for_lm + [context]}]
 

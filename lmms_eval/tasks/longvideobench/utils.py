@@ -140,11 +140,32 @@ def longvideobench_doc_to_text(doc, lmms_eval_specific_kwargs):
         return f"{pre_prompt}{question}\n{post_prompt}"
 
 
+_ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}")
+
+
+def _expand_env(value: str) -> str:
+    def _repl(match):
+        env_val = os.environ.get(match.group(1))
+        if env_val:
+            return env_val
+        return match.group(2) if match.group(2) is not None else match.group(0)
+
+    return _ENV_RE.sub(_repl, value)
+
+
 hf_home = os.getenv("HF_HOME", "~/.cache/huggingface/")
 base_cache_dir = os.path.expanduser(hf_home)
 
 
 def longvideobench_doc_to_visual_v(doc):
+    video_root = os.environ.get("LONGVIDEOBENCH_VIDEO_ROOT", "").strip()
+    if video_root:
+        return [os.path.join(video_root, doc["video_path"])]
+    lvb_dir = (os.environ.get("LONGVIDEOBENCH_DIR") or os.environ.get("LVB_DATA_DIR") or "").strip()
+    if lvb_dir:
+        cand = os.path.join(lvb_dir, "videos", doc["video_path"])
+        if os.path.exists(cand):
+            return [cand]
     with open(Path(__file__).parent / "longvideobench_val_v.yaml", "r") as f:
         raw_data = f.readlines()
         safe_data = []
@@ -152,8 +173,9 @@ def longvideobench_doc_to_visual_v(doc):
             # remove function definition since yaml load cannot handle it
             if "!function" not in line:
                 safe_data.append(line)
-    cache_name = yaml.safe_load("".join(safe_data))["dataset_kwargs"]["cache_dir"]
-    vid_subdir_name = yaml.safe_load("".join(safe_data))["dataset_kwargs"].get("video_subdir", "videos/")
+    parsed = yaml.safe_load("".join(safe_data))["dataset_kwargs"]
+    cache_name = _expand_env(str(parsed["cache_dir"]))
+    vid_subdir_name = parsed.get("video_subdir", "videos/")
     cache_dir = os.path.join(base_cache_dir, cache_name, vid_subdir_name)
     video_path = doc["video_path"]
     video_path = os.path.join(cache_dir, video_path)

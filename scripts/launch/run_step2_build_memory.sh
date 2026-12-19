@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-/path/to/MemoryCard}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
 PYTHON_BIN="${PYTHON_BIN:-python}"
-STEP2_PY="${STEP2_PY:-${MEMORYCARD_ROOT}/memorycard/build_memory/build_memory.py}"
+STEP2_PY="${STEP2_PY:-${MEMORYCARD_ROOT}/scripts/build_memory/build_memory.py}"
 QWEN3_VL_REPO="${QWEN3_VL_REPO:-/path/to/Qwen3-VL-main}"
 
 # Model path
@@ -95,7 +97,7 @@ for i in "${!VLM_GPUS[@]}"; do
     --selfread_max_new_tokens "${SELFREAD_MAX_NEW_TOKENS}" \
     --frame_timeout_sec "${FRAME_TIMEOUT_SEC}" \
     --attn_impl "${ATTN_IMPL}" \
-    "${EXTRA_ARGS[@]}" \
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
     > "${LOG_DIR}/step2_worker${WORKER_ID}.log" 2>&1 &
 
   PIDS+=($!)

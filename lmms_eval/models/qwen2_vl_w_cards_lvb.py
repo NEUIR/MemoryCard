@@ -99,16 +99,11 @@ def _dump_retrieval_overview(
         canvas = Image.new("RGB", (canvas_w, canvas_h), (245, 245, 247))
 
         from PIL import ImageDraw, ImageFont
+        from memorycard.cards import get_font
         draw = ImageDraw.Draw(canvas)
-        try:
-            title_font = ImageFont.truetype(
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
-            label_font = ImageFont.truetype(
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
-            tag_font   = ImageFont.truetype(
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 11)
-        except Exception:
-            title_font = label_font = tag_font = ImageFont.load_default()
+        title_font = get_font(18, bold=True)
+        label_font = get_font(14, bold=True)
+        tag_font   = get_font(11, bold=False)
 
         title = f"vid={video_id_hint}  picked={len(high_imgs)}H+{len(mid_imgs)}M+{len(low_imgs)}L"
         if question_hint:
@@ -169,12 +164,7 @@ def _dump_retrieval_overview(
         eval_logger.warning(f"[debug-dump] failed: {e!r}")
 
 
-import sys
-sys.path.append("/Long-CLIP-main")
-from model import longclip
-
-model_path = "/LongCLIP-L/longclip-L.pt"
-clip_model, clip_processor = longclip.load(model_path, device=device)
+from memorycard.longclip_loader import load_longclip_lazy
 
 
 def TextImageMatching(text, images, task=None, tau=1.0):
@@ -191,7 +181,8 @@ def TextImageMatching(text, images, task=None, tau=1.0):
     else:
         raise ValueError("unsupport task.")
 
-    with torch.no_grad(), torch.cuda.amp.autocast():
+    longclip, clip_model, clip_processor = load_longclip_lazy(device=device)
+    with torch.no_grad(), torch.amp.autocast("cuda", enabled=(str(device).startswith("cuda"))):
         text = longclip.tokenize([question]).to(device)
 
         HEADER_H = 120  # must match step2's HEADER_H
@@ -328,7 +319,7 @@ class Qwen2_VL_LVB(lmms):
             self._world_size = self.accelerator.num_processes
         else:
             self._rank = 0
-            self._word_size = 1
+            self._world_size = 1
 
         try:
             videos_with_cards = sum(
@@ -485,7 +476,7 @@ class Qwen2_VL_LVB(lmms):
 
                 if len(visuals) > 0:
                     visual = visuals[i] if i < len(visuals) else None
-                    if isinstance(visual, str) and visual.endswith((".mp4", ".avi", ".mov", ".mkv", ".webm")):
+                    if isinstance(visual, str) and visual.lower().endswith((".mp4", ".avi", ".mov", ".mkv", ".webm")):
 
                         visual, frame_idx, frame_time, video_time = self.load_card_pool(visual)
 
@@ -496,22 +487,23 @@ class Qwen2_VL_LVB(lmms):
                             visual, frame_idx, frame_time, video_time = self.load_video(
                                 visuals[i], self.max_num_frames)
 
+                        raw_pool = visual
                         try:
-                            indices = TextImageMatching(context, visual, task=task, tau=0.8)
+                            indices = TextImageMatching(context, raw_pool, task=task, tau=0.8)
 
-                            visual_tmp = [None] * len(visual)
-                            visual = [Image.fromarray(v).convert("RGB") for v in visual]
-                            width, height = visual[0].size
+                            visual_tmp = [None] * len(raw_pool)
+                            pil_pool = [Image.fromarray(v).convert("RGB") for v in raw_pool]
+                            width, height = pil_pool[0].size
                             for idx in indices[:self.high_frames]:
-                                visual_tmp[idx] = visual[idx].resize(
-                                    (width // 2, height // 2), Image.Resampling.LANCZOS)
+                                visual_tmp[idx] = pil_pool[idx].resize(
+                                    (max(1, width // 2), max(1, height // 2)), Image.Resampling.LANCZOS)
                             for idx in indices[self.high_frames: self.high_frames + self.mid_frames]:
-                                visual_tmp[idx] = visual[idx].resize(
-                                    (width // 4, height // 4), Image.Resampling.LANCZOS)
+                                visual_tmp[idx] = pil_pool[idx].resize(
+                                    (max(1, width // 4), max(1, height // 4)), Image.Resampling.LANCZOS)
                             for idx in indices[self.high_frames + self.mid_frames:
                                                self.high_frames + self.mid_frames + self.low_frames]:
-                                visual_tmp[idx] = visual[idx].resize(
-                                    (width // 8, height // 8), Image.Resampling.LANCZOS)
+                                visual_tmp[idx] = pil_pool[idx].resize(
+                                    (max(1, width // 8), max(1, height // 8)), Image.Resampling.LANCZOS)
 
                             if self.debug_dump_dir and self._rank == 0:
                                 self._dump_seen += 1
@@ -531,11 +523,12 @@ class Qwen2_VL_LVB(lmms):
                             visual = [v for v in visual_tmp if v is not None]
                         except Exception as e:
                             eval_logger.info(f"{e}")
-                            if len(visual) >= self.sample_frames:
-                                visual = visual[sorted(random.sample(range(len(visual)), self.sample_frames))]
-                            height, width, _ = visual[0].shape
+                            fallback_pool = raw_pool
+                            if len(fallback_pool) >= self.sample_frames:
+                                fallback_pool = fallback_pool[sorted(random.sample(range(len(fallback_pool)), self.sample_frames))]
+                            height, width, _ = fallback_pool[0].shape
                             visual = [Image.fromarray(v).convert("RGB").resize(
-                                (width // 2, height // 2), Image.Resampling.LANCZOS) for v in visual]
+                                (max(1, width // 2), max(1, height // 2)), Image.Resampling.LANCZOS) for v in fallback_pool]
 
                         image_content = []
                         for base64_image in visual:

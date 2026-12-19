@@ -1,0 +1,102 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memorycard"
+version = "1.0.0"
+description = "MemoryCard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering (EMNLP 2026 Main)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Qing Yang", email = "yangqing_neu@outlook.com" },
+    { name = "Pengcheng Huang" },
+    { name = "Xinze Li" },
+    { name = "Zhenghao Liu" },
+    { name = "Yukun Yan" },
+    { name = "Yu Gu" },
+    { name = "Ge Yu" },
+    { name = "Gang Li" },
+    { name = "Maosong Sun" },
+]
+keywords = [
+    "long-video-qa",
+    "video-understanding",
+    "vision-language-models",
+    "multimodal-rag",
+    "video-memory",
+    "emnlp-2026",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# Core zero-GPU dependencies for Memory Card construction, alignment, rendering & CPU demo
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+build = [
+    "torch>=2.4",
+    "transformers>=4.51",
+    "accelerate>=1.0",
+    "pyarrow>=14.0",
+    "qwen-vl-utils>=0.0.8",
+    "tqdm>=4.66",
+    "soundfile>=0.12",
+    "librosa>=0.10",
+]
+eval = [
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "transformers>=4.51",
+    "accelerate>=1.0",
+    "datasets>=2.20",
+    "decord>=0.6.0",
+    "einops>=0.7",
+    "ftfy>=6.1",
+    "hf-transfer>=0.1.8",
+    "loguru>=0.7",
+    "opencv-python>=4.9",
+    "pytablewriter>=1.2",
+    "pyyaml>=6.0",
+    "qwen-vl-utils>=0.0.8",
+    "regex>=2023.12",
+    "sacrebleu>=2.4",
+    "sentencepiece>=0.2",
+    "sqlitedict>=2.1",
+    "tenacity>=8.2",
+    "timm>=1.0",
+    "tqdm>=4.66",
+]
+dev = [
+    "pytest>=8.0",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+]
+
+[project.scripts]
+memorycard-demo = "memorycard.demo:main"
+
+[project.urls]
+Homepage = "https://neuir.github.io/MemoryCard/"
+Repository = "https://github.com/NEUIR/MemoryCard"
+Paper = "https://aclanthology.org/2026.emnlp-main.553/"
+"arXiv" = "https://arxiv.org/abs/2606.05917"
+"Presentation Video" = "https://aclanthology.org/2026.emnlp-main.553.mp4"
+
+[tool.setuptools.packages.find]
+include = ["memorycard*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

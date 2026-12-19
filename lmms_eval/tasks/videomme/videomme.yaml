@@ -1,8 +1,8 @@
 dataset_path: parquet
 dataset_kwargs:
-  cache_dir: /datasets/Video-MME
+  cache_dir: ${VIDEOMME_DIR:-/datasets/Video-MME}
   data_files:
-    test: /datasets/Video-MME/videomme/test-00000-of-00001.parquet
+    test: ${VIDEOMME_DIR:-/datasets/Video-MME}/videomme/test-00000-of-00001.parquet
 task: videomme
 test_split: test
 output_type: generate_until

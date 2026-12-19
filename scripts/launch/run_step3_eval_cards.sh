@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Project / benchmark paths
-MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-/path/to/MemoryCard}"
-LMMS_EVAL_ROOT="${LMMS_EVAL_ROOT:-/path/to/lmms-eval}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Project / benchmark paths (defaults to vendored lmms_eval inside MEMORYCARD_ROOT)
+MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
+LMMS_EVAL_ROOT="${LMMS_EVAL_ROOT:-${MEMORYCARD_ROOT}}"
 
 # Model paths
+MODEL_NAME="${MODEL_NAME:-qwen3_vl_w_cards_videomme}"
 PRETRAINED="${PRETRAINED:-/path/to/Qwen3-VL-8B-Instruct}"
 LONGCLIP_REPO="${LONGCLIP_REPO:-/path/to/Long-CLIP-main}"
 LONGCLIP_MODEL="${LONGCLIP_MODEL:-/path/to/longclip-L.pt}"
@@ -15,7 +18,7 @@ CARDS_ROOT="${CARDS_ROOT:-/path/to/output/videomme_memory/cards}"
 
 # Output path
 OUTPUT_PATH="${OUTPUT_PATH:-/path/to/output/eval_logs}"
-LOG_SUFFIX="${LOG_SUFFIX:-qwen3_vl_w_cards_videomme}"
+LOG_SUFFIX="${LOG_SUFFIX:-${MODEL_NAME}}"
 
 # lmms-eval settings
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
@@ -31,7 +34,7 @@ MID_FRAMES="${MID_FRAMES:-8}"
 LOW_FRAMES="${LOW_FRAMES:-32}"
 SKIP_NO_CARDS="${SKIP_NO_CARDS:-true}"
 
-DEBUG_DUMP_DIR="${DEBUG_DUMP_DIR:-${OUTPUT_PATH}/debug_retrieval_cards/${LOG_SUFFIX}}"
+DEBUG_DUMP_DIR="${DEBUG_DUMP_DIR-${OUTPUT_PATH}/debug_retrieval_cards/${LOG_SUFFIX}}"
 DEBUG_DUMP_EVERY="${DEBUG_DUMP_EVERY:-1}"
 
 export HF_DATASETS_OFFLINE="${HF_DATASETS_OFFLINE:-0}"
@@ -63,6 +66,7 @@ fi
 
 export LONGCLIP_REPO="${LONGCLIP_REPO}"
 export LONGCLIP_MODEL="${LONGCLIP_MODEL}"
+export LONGCLIP_CKPT="${LONGCLIP_CKPT:-${LONGCLIP_MODEL}}"
 export PYTHONPATH="${MEMORYCARD_ROOT}:${LONGCLIP_REPO}:${PYTHONPATH:-}"
 
 if [[ -n "${CONDA_PREFIX:-}" ]]; then
@@ -75,6 +79,7 @@ cat <<INFO
 ==================================================
 [STEP3]  lmms-eval inference with Memory Cards
 LMMS_EVAL_ROOT=${LMMS_EVAL_ROOT}
+MODEL_NAME=${MODEL_NAME}
 PRETRAINED=${PRETRAINED}
 CARDS_ROOT=${CARDS_ROOT}
 LONGCLIP_REPO=${LONGCLIP_REPO}
@@ -92,7 +97,7 @@ accelerate launch \
   --num_processes "${NUM_PROCESSES}" \
   --main_process_port "${MAIN_PORT}" \
   -m lmms_eval \
-  --model qwen3_vl_w_cards_videomme \
+  --model "${MODEL_NAME}" \
   --model_args "pretrained=${PRETRAINED},max_num_frames=${MAX_NUM_FRAMES},sample_frames=${SAMPLE_FRAMES},high_frames=${HIGH_FRAMES},mid_frames=${MID_FRAMES},low_frames=${LOW_FRAMES},cards_root=${CARDS_ROOT},skip_videos_without_cards=${SKIP_NO_CARDS},debug_dump_dir=${DEBUG_DUMP_DIR},debug_dump_every=${DEBUG_DUMP_EVERY}" \
   --task "${TASK_NAME}" \
   --batch_size "${BATCH_SIZE}" \

@@ -10,9 +10,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from tqdm import tqdm
-import torch
-from qwen_asr import Qwen3ASRModel
+try:
+    from tqdm import tqdm
+except ImportError:
+    def tqdm(it, **kwargs):
+        return it
 
 
 VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".avi", ".mov"}
@@ -123,7 +125,7 @@ def _resolve_video_path(video_data_dir: str, file_id: str) -> str:
     cand = vdir / fid
     if cand.suffix:
         return str(cand) if cand.exists() else ""
-    for ext in [".mp4", ".mkv", ".webm", ".mov", ".avi"]:
+    for ext in [".mp4", ".MP4", ".mkv", ".MKV", ".webm", ".mov", ".MOV", ".avi", ".AVI"]:
         p = vdir / f"{fid}{ext}"
         if p.exists():
             return str(p)
@@ -180,6 +182,75 @@ def load_videos_from_jsonl(
     return items
 
 
+def _read_parquet_rows(parquet_path: str) -> List[Dict[str, Any]]:
+    """Read a parquet file into a list of dicts (pyarrow -> pandas -> fastparquet)."""
+    last_err = None
+    try:
+        import pyarrow.parquet as pq  # type: ignore
+
+        tbl = pq.read_table(parquet_path)
+        return tbl.to_pylist()
+    except Exception as e:
+        last_err = e
+    try:
+        import pandas as pd  # type: ignore
+
+        df = pd.read_parquet(parquet_path)
+        return df.to_dict(orient="records")
+    except Exception as e:
+        last_err = e
+    try:
+        from fastparquet import ParquetFile  # type: ignore
+
+        pf = ParquetFile(parquet_path)
+        df = pf.to_pandas()
+        return df.to_dict(orient="records")
+    except Exception as e:
+        last_err = e
+    raise RuntimeError(
+        "Could not read parquet manifest — install `pyarrow` or `fastparquet`. "
+        f"Last error: {last_err}"
+    )
+
+
+def load_videos_from_parquet(
+    parquet_path: str,
+    video_data_dir: str,
+    video_id_field: str = "video_id",
+    video_fileid_field: str = "videoID",
+) -> List[Dict[str, Any]]:
+    items: List[Dict[str, Any]] = []
+    seen = set()
+    p = Path(parquet_path)
+    if (not p.exists()) or p.stat().st_size == 0:
+        return items
+
+    rows = _read_parquet_rows(parquet_path)
+    for row in rows:
+        vid = (
+            str(row.get(video_id_field, "") or "").strip()
+            or str(row.get(video_fileid_field, "") or "").strip()
+        )
+        if not vid or vid in seen:
+            continue
+
+        video_path = str(row.get("video_path") or row.get("video") or "").strip()
+        if not video_path:
+            fileid = str(row.get(video_fileid_field, "") or "").strip()
+            video_path = _resolve_video_path(video_data_dir, fileid)
+        if not video_path or (not os.path.exists(video_path)):
+            continue
+
+        seen.add(vid)
+        items.append({
+            "vid": vid,
+            "video_name": Path(video_path).name,
+            "video_path": video_path,
+            "duration_label": str(row.get("duration") or "").strip().lower(),
+        })
+    return items
+
+
 def load_video_items(
     video_dir: str,
     data_jsonl: str,
@@ -188,6 +259,13 @@ def load_video_items(
     video_fileid_field: str,
 ) -> List[Dict[str, Any]]:
     if data_jsonl:
+        if Path(data_jsonl).suffix.lower() == ".parquet":
+            return load_videos_from_parquet(
+                parquet_path=data_jsonl,
+                video_data_dir=video_data_dir,
+                video_id_field=video_id_field,
+                video_fileid_field=video_fileid_field,
+            )
         return load_videos_from_jsonl(
             jsonl_path=data_jsonl,
             video_data_dir=video_data_dir,
@@ -231,7 +309,10 @@ def build_asr_context_prompt(hotwords: str) -> str:
     return hotwords
 
 
-def build_qwen3_asr_model(args: argparse.Namespace) -> Qwen3ASRModel:
+def build_qwen3_asr_model(args: argparse.Namespace) -> Any:
+    import torch
+    from qwen_asr import Qwen3ASRModel
+
     dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     return Qwen3ASRModel.from_pretrained(
@@ -400,7 +481,7 @@ def merge_timestamp_items_by_punc(
 
 
 def transcribe_audio_chunks(
-    model: Qwen3ASRModel,
+    model: Any,
     chunk_audio_paths: List[str],
     chunk_windows: List[Tuple[float, float]],
     language: Optional[str],

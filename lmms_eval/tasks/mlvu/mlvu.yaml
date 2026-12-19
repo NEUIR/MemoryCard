@@ -1,8 +1,8 @@
 dataset_path: parquet
 dataset_kwargs:
-  cache_dir: /datasets/hf_cache_mlvu
+  cache_dir: ${MLVU_CACHE_DIR:-/datasets/hf_cache_mlvu}
   data_files:
-    test: /mlvu/test-00000-of-00001.parquet
+    test: ${MLVU_DIR:-/mlvu}/test-00000-of-00001.parquet
 generation_kwargs:
   max_new_tokens: 16
   temperature: 0

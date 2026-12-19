@@ -1,0 +1,105 @@
+cff-version: 1.2.0
+message: "If you use MemoryCard in your research, please cite our EMNLP 2026 paper."
+title: "MemoryCard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering"
+type: software
+license: MIT
+version: "1.0.0"
+date-released: "2026-10-01"
+url: "https://neuir.github.io/MemoryCard/"
+repository-code: "https://github.com/NEUIR/MemoryCard"
+doi: "10.18653/2026.emnlp-main.553"
+keywords:
+  - long-video question answering
+  - video memory compression
+  - vision-language models
+  - multimodal retrieval
+  - EMNLP 2026
+authors:
+  - family-names: Yang
+    given-names: Qing
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+    email: "yangqing_neu@outlook.com"
+  - family-names: Huang
+    given-names: Pengcheng
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+    orcid: "https://orcid.org/0009-0006-1236-5500"
+  - family-names: Li
+    given-names: Xinze
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+  - family-names: Liu
+    given-names: Zhenghao
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+  - family-names: Yan
+    given-names: Yukun
+    affiliation: "Department of Computer Science and Technology, Institute for AI, Tsinghua University, China"
+  - family-names: Gu
+    given-names: Yu
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+  - family-names: Yu
+    given-names: Ge
+    affiliation: "School of Computer Science and Engineering, Northeastern University, Shenyang, China"
+  - family-names: Li
+    given-names: Gang
+    affiliation: "Digital China Group, Beijing, China"
+  - family-names: Sun
+    given-names: Maosong
+    affiliation: "Department of Computer Science and Technology, Institute for AI, Tsinghua University, China"
+identifiers:
+  - type: doi
+    value: "10.18653/2026.emnlp-main.553"
+    description: "Official EMNLP 2026 Main Conference Proceedings DOI"
+  - type: url
+    value: "https://aclanthology.org/2026.emnlp-main.553/"
+    description: "ACL Anthology landing page"
+  - type: url
+    value: "https://arxiv.org/abs/2606.05917"
+    description: "arXiv preprint (2606.05917)"
+  - type: url
+    value: "https://aclanthology.org/2026.emnlp-main.553.mp4"
+    description: "Official EMNLP 2026 presentation video"
+preferred-citation:
+  type: conference-paper
+  title: "MemoryCard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering"
+  authors:
+    - family-names: Yang
+      given-names: Qing
+    - family-names: Huang
+      given-names: Pengcheng
+      orcid: "https://orcid.org/0009-0006-1236-5500"
+    - family-names: Li
+      given-names: Xinze
+    - family-names: Liu
+      given-names: Zhenghao
+    - family-names: Yan
+      given-names: Yukun
+    - family-names: Gu
+      given-names: Yu
+    - family-names: Yu
+      given-names: Ge
+    - family-names: Li
+      given-names: Gang
+    - family-names: Sun
+      given-names: Maosong
+  editors:
+    - family-names: Lee
+      given-names: Hung-Yi
+    - family-names: Dev
+      given-names: Sunipa
+    - family-names: Li
+      given-names: Junyi Jessy
+    - family-names: Elliott
+      given-names: Desmond
+  collection-title: "Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing"
+  publisher:
+    name: "Association for Computational Linguistics"
+  conference:
+    name: "2026 Conference on Empirical Methods in Natural Language Processing (EMNLP 2026)"
+    city: "Budapest"
+    country: "HU"
+  year: 2026
+  month: 10
+  start: 12687
+  end: 12709
+  isbn: "979-8-89176-459-0"
+  doi: "10.18653/2026.emnlp-main.553"
+  url: "https://aclanthology.org/2026.emnlp-main.553/"

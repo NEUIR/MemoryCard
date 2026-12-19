@@ -2,10 +2,13 @@ import importlib
 import os
 import sys
 
-import hf_transfer
 from loguru import logger
 
-os.environ["HF_HUB_ENABLE_HF_TRANSFER"] = "1"
+try:
+    import hf_transfer  # noqa: F401
+    os.environ["HF_HUB_ENABLE_HF_TRANSFER"] = "1"
+except ImportError:
+    pass
 
 logger.remove()
 logger.add(sys.stdout, level="WARNING")
@@ -46,7 +49,6 @@ AVAILABLE_MODELS = {
     "phi3v": "Phi3v",
     "qwen_vl": "Qwen_VL",
     "qwen2_vl": "Qwen2_VL",
-    "qwen2_vl_w_qframe": "Qwen2_VL", 
     "qwen2_vl_w_cards_videomme": "Qwen2_VL_Videomme",
     "qwen2_vl_w_cards_lvb": "Qwen2_VL_LVB",
     "qwen2_vl_w_cards_mlvu": "Qwen2_VL_MLVU",

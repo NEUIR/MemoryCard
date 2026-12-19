@@ -1,0 +1,40 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments & caches
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Generated MemoryCard artifacts & logs
+outputs/
+eval_logs/
+debug_retrieval_cards/
+*.log
+
+# Large local media / checkpoints
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.wav
+*.pt
+*.pth
+*.safetensors
+*.parquet
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -68,6 +68,19 @@ TASK_CATEGORIES = [
 replace_prompt = " Please answer yes or no."
 
 
+_ENV_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}")
+
+
+def _expand_env(value: str) -> str:
+    def _repl(match):
+        env_val = os.environ.get(match.group(1))
+        if env_val:
+            return env_val
+        return match.group(2) if match.group(2) is not None else match.group(0)
+
+    return _ENV_RE.sub(_repl, value)
+
+
 hf_home = os.getenv("HF_HOME", "~/.cache/huggingface/")
 
 base_cache_dir = os.path.expanduser(hf_home)
@@ -77,7 +90,14 @@ with open(Path(__file__).parent / "videomme.yaml", "r") as f:
     for i, line in enumerate(raw_data):
         if "!function" not in line:
             safe_data.append(line)
-cache_name = yaml.safe_load("".join(safe_data))["dataset_kwargs"]["cache_dir"]
+_raw_cache_name = yaml.safe_load("".join(safe_data))["dataset_kwargs"]["cache_dir"]
+cache_name = _expand_env(str(_raw_cache_name))
+
+
+def _resolve_videomme_cache_dir() -> str:
+    override = os.environ.get("VIDEOMME_DIR", "").strip()
+    target = override or _expand_env(str(_raw_cache_name))
+    return os.path.join(base_cache_dir, target)
 
 
 def parse_subtitle_time(time_str):
@@ -122,7 +142,7 @@ def extract_subtitles(video_path, subtitle_path):
 
 
 def videomme_doc_to_visual(doc):
-    cache_dir = os.path.join(base_cache_dir, cache_name)
+    cache_dir = _resolve_videomme_cache_dir()
     video_path = doc["videoID"] + ".mp4"
     video_path = os.path.join(cache_dir, "data", video_path)
     if os.path.exists(video_path):
@@ -147,7 +167,7 @@ def videomme_doc_to_text(doc, lmms_eval_specific_kwargs=None):
 
 
 def videomme_doc_to_text_subtitle(doc, lmms_eval_specific_kwargs=None):
-    cache_dir = os.path.join(base_cache_dir, cache_name)
+    cache_dir = _resolve_videomme_cache_dir()
     video_path = doc["videoID"] + ".mp4"
     video_path = os.path.join(cache_dir, "data", video_path)
     subtitle_path = os.path.join(cache_dir, "subtitle", doc["videoID"] + ".srt")
@@ -210,8 +230,10 @@ def extract_characters_regex(s):
         "The correct answer is",
         "The answer is",
         "The answer",
-        "The best option is" "The correct option is",
-        "Best answer:" "Best option:",
+        "The best option is",
+        "The correct option is",
+        "Best answer:",
+        "Best option:",
     ]
     for answer_prefix in answer_prefixes:
         s = s.replace(answer_prefix, "")

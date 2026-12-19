@@ -31,23 +31,27 @@ TASK_TYPE_MAP = {
 }
 
 
-MLVU_VIDEO_ROOT = os.environ.get(
-    "MLVU_VIDEO_ROOT",
-    "/mlvu/video",
+MLVU_VIDEO_ROOT = os.environ.get("MLVU_VIDEO_ROOT") or os.path.join(
+    os.environ.get("MLVU_DIR", "/mlvu"),
+    "video",
 )
 
 
 def mlvu_doc_to_visual(doc):
+    video_root = os.environ.get("MLVU_VIDEO_ROOT") or os.path.join(
+        os.environ.get("MLVU_DIR", "/mlvu"),
+        "video",
+    )
     video_name = doc["video_name"]
     base = os.path.basename(video_name)
     cands = [
-        os.path.join(MLVU_VIDEO_ROOT, base),
-        os.path.join(MLVU_VIDEO_ROOT, video_name),
+        os.path.join(video_root, base),
+        os.path.join(video_root, video_name),
     ]
     for p in cands:
         if os.path.exists(p):
             return [p]
-    sys.exit(f"video path for {video_name!r} not found under {MLVU_VIDEO_ROOT}")
+    sys.exit(f"video path for {video_name!r} not found under {video_root}")
 
 
 def mlvu_doc_to_text(doc, lmms_eval_specific_kwargs=None):
@@ -64,8 +68,10 @@ def extract_characters_regex(s):
         "The correct answer is",
         "The answer is",
         "The answer",
-        "The best option is" "The correct option is",
-        "Best answer:" "Best option:",
+        "The best option is",
+        "The correct option is",
+        "Best answer:",
+        "Best option:",
     ]
     for answer_prefix in answer_prefixes:
         s = s.replace(answer_prefix, "")

@@ -11,11 +11,12 @@ import traceback
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import torch
-from tqdm import tqdm
+try:
+    from tqdm import tqdm
+except ImportError:
+    def tqdm(it, **kwargs):
+        return it
 from PIL import Image, ImageDraw, ImageFont
-
-from transformers import AutoModelForImageTextToText, AutoProcessor
 
 
 MEMORY_CONFIG: Dict[str, Dict[str, int]] = {
@@ -122,7 +123,7 @@ def _resolve_video_path(video_data_dir: str, file_id: str) -> str:
     cand = vdir / fid
     if cand.suffix:
         return str(cand) if cand.exists() else ""
-    for ext in [".mp4", ".mkv", ".webm", ".mov", ".avi"]:
+    for ext in [".mp4", ".MP4", ".mkv", ".MKV", ".webm", ".mov", ".MOV", ".avi", ".AVI"]:
         p = vdir / f"{fid}{ext}"
         if p.exists():
             return str(p)
@@ -367,6 +368,9 @@ def slice_asr_segments_by_window(
 
 # Qwen3-VL chat — OFFICIAL pipeline only
 def build_qwen3_vl(model_dir: str, attn_impl: str = "sdpa"):
+    import torch
+    from transformers import AutoModelForImageTextToText, AutoProcessor
+
     dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
     print(f"[INFO] loading Qwen3-VL from {model_dir} (dtype={dtype}, attn={attn_impl})", flush=True)
     kwargs: Dict[str, Any] = dict(dtype=dtype, device_map="auto")
@@ -386,6 +390,8 @@ def vlm_chat(
     do_sample: bool = False,
     temperature: float = 0.0,
 ) -> str:
+    import torch
+
     inputs = processor.apply_chat_template(
         messages,
         tokenize=True,
@@ -628,15 +634,16 @@ def sanitize_sessions(
        4) per-session keyframes are time-spread inside (start, end)
     The number of sessions is NOT forced to a single target — Q-Frame's
     Card budget is at the keyframe level, not the session level."""
-    if not sessions:
+    if not sessions or duration_sec <= 0:
         return []
 
     # ------- step 1: clean ranges, drop too-short, sort, no-overlap -------
+    min_span = 0.5 if duration_sec >= 0.5 else max(1e-3, duration_sec * 0.1)
     cleaned = []
     for s in sessions:
         st = max(0.0, float(s.get("start", 0.0)))
         ed = min(float(duration_sec), float(s.get("end", 0.0)))
-        if ed - st < 0.5:
+        if ed - st < min_span:
             continue
         cleaned.append({**s, "start": st, "end": ed})
     if not cleaned:
@@ -646,24 +653,34 @@ def sanitize_sessions(
     # tile [0, duration]
     fixed: List[Dict[str, Any]] = []
     cursor = 0.0
+    min_step = min(0.1, max(1e-3, duration_sec / max(1, len(cleaned) * 4)))
     for s in cleaned:
         st = max(cursor, float(s["start"]))
-        ed = max(st + 0.1, float(s["end"]))
+        ed = min(float(duration_sec), max(st + min_step, float(s["end"])))
+        if ed <= st:
+            continue
         fixed.append({**s, "start": st, "end": ed})
         cursor = ed
-    if fixed and fixed[-1]["end"] < duration_sec - 0.5:
+    if not fixed:
+        return []
+    if fixed[-1]["end"] < duration_sec - 0.5 or fixed[-1]["end"] < duration_sec:
         fixed[-1]["end"] = float(duration_sec)
 
     # ------- step 2: enforce session count in [session_min, session_max] -------
-    while len(fixed) < session_min:
+    max_splits = max(0, session_min - len(fixed)) + 4
+    splits_done = 0
+    while len(fixed) < session_min and splits_done < max_splits:
         # split the longest session in half
         idx = max(range(len(fixed)), key=lambda i: fixed[i]["end"] - fixed[i]["start"])
         s = fixed[idx]
+        if s["end"] - s["start"] <= 1e-6:
+            break
         mid = (s["start"] + s["end"]) / 2.0
         left = {**s, "end": mid}
         right = {**s, "start": mid, "topic": s.get("topic", ""),
                  "summary": s.get("summary", ""), "keyframes": []}
         fixed = fixed[:idx] + [left, right] + fixed[idx+1:]
+        splits_done += 1
 
     while len(fixed) > session_max:
         # merge the shortest adjacent pair
@@ -691,12 +708,15 @@ def sanitize_sessions(
                 continue
             if st < t < ed:
                 kfs.append(t)
-        kfs = sorted(set(round(t, 3) for t in kfs))
+        kfs = sorted(set(round(t, 3) for t in kfs if st < round(t, 3) < ed))
         # cap at max_kf_per_session
         if len(kfs) > max_kf_per_session:
-            idxs = [round(i * (len(kfs) - 1) / (max_kf_per_session - 1))
-                    for i in range(max_kf_per_session)]
-            kfs = [kfs[i] for i in idxs]
+            if max_kf_per_session == 1:
+                kfs = [kfs[len(kfs) // 2]]
+            else:
+                idxs = [round(i * (len(kfs) - 1) / (max_kf_per_session - 1))
+                        for i in range(max_kf_per_session)]
+                kfs = [kfs[i] for i in idxs]
         s["keyframes"] = kfs
 
     # ------- step 4: enforce total_kf_budget across sessions -------
@@ -708,8 +728,17 @@ def sanitize_sessions(
         if n_target <= 0:
             s["keyframes"] = []
             return
-        margin = (ed - st) / (n_target + 1)
-        s["keyframes"] = [round(st + (i + 1) * margin, 3) for i in range(n_target)]
+        span = max(0.0, ed - st)
+        margin = span / (n_target + 1)
+        pts = [round(st + (i + 1) * margin, 3) for i in range(n_target)]
+        if len(set(pts)) == n_target and all(st < t < ed for t in pts):
+            s["keyframes"] = pts
+            return
+        pts6 = [round(st + (i + 1) * margin, 6) for i in range(n_target)]
+        if len(set(pts6)) == n_target and all(st < t < ed for t in pts6):
+            s["keyframes"] = pts6
+            return
+        s["keyframes"] = [st + (i + 1) * margin for i in range(n_target)]
 
     # ensure minimum per session
     for s in fixed:
@@ -739,9 +768,14 @@ def sanitize_sessions(
         total_now -= 1
 
     # If we have too few, add to sessions the model originally favoured
-    while total_now < total_kf_budget:
+    # Guard against rounding-collision infinite loops on short clips
+    exhausted = set()
+    max_add_iters = total_kf_budget * 4 + 64
+    add_iters = 0
+    while total_now < total_kf_budget and add_iters < max_add_iters:
+        add_iters += 1
         candidates = [i for i, s in enumerate(fixed)
-                      if len(s["keyframes"]) < max_kf_per_session]
+                      if len(s["keyframes"]) < max_kf_per_session and i not in exhausted]
         if not candidates:
             break
         idx = max(candidates, key=lambda i: (
@@ -751,18 +785,34 @@ def sanitize_sessions(
         s = fixed[idx]
         st, ed = float(s["start"]), float(s["end"])
         kfs = list(s["keyframes"])
+        prev_len = len(kfs)
         bounds = [st] + kfs + [ed]
         gaps = [bounds[j+1] - bounds[j] for j in range(len(bounds) - 1)]
         big = max(range(len(gaps)), key=lambda j: gaps[j])
-        new_t = round((bounds[big] + bounds[big+1]) / 2.0, 3)
-        kfs.append(new_t)
-        s["keyframes"] = sorted(set(kfs))
-        total_now = sum(len(s["keyframes"]) for s in fixed)
+        raw_mid = (bounds[big] + bounds[big+1]) / 2.0
+        new_t = round(raw_mid, 3)
+        if st < new_t < ed and new_t not in kfs:
+            kfs.append(new_t)
+            s["keyframes"] = sorted(set(kfs))
+        elif st < round(raw_mid, 6) < ed and round(raw_mid, 6) not in kfs:
+            kfs.append(round(raw_mid, 6))
+            s["keyframes"] = sorted(set(kfs))
+        elif st < raw_mid < ed and raw_mid not in kfs:
+            kfs.append(raw_mid)
+            s["keyframes"] = sorted(set(kfs))
+        else:
+            _add_uniform(s, prev_len + 1)
+
+        new_total = sum(len(x["keyframes"]) for x in fixed)
+        if new_total <= total_now:
+            exhausted.add(idx)
+        else:
+            total_now = new_total
 
     # ------- step 5: enforce time-spread within each session -------
     for s in fixed:
         st_s, ed_s = float(s["start"]), float(s["end"])
-        sess_len = max(1e-3, ed_s - st_s)
+        sess_len = max(1e-6, ed_s - st_s)
         kfs = s["keyframes"]
         if len(kfs) < 2:
             continue
@@ -772,7 +822,7 @@ def sanitize_sessions(
         if min(gaps) <= 0:
             _add_uniform(s, len(kfs))
             continue
-        gap_ratio = max(gaps) / max(min(gaps), 1e-3)
+        gap_ratio = max(gaps) / max(min(gaps), 1e-6)
         if coverage < 0.5 or gap_ratio > 4.0:
             _add_uniform(s, len(kfs))
 
@@ -888,16 +938,24 @@ def _get_font(size: int) -> ImageFont.ImageFont:
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+        "C:/Windows/Fonts/arialbd.ttf",
+        "DejaVuSans.ttf",
     ]
     for p in candidates:
-        if os.path.exists(p):
-            try:
-                f = ImageFont.truetype(p, size)
-                _FONT_CACHE[size] = f
-                return f
-            except Exception:
-                pass
-    f = ImageFont.load_default()
+        if os.path.isabs(p) and not os.path.exists(p):
+            continue
+        try:
+            f = ImageFont.truetype(p, size)
+            _FONT_CACHE[size] = f
+            return f
+        except Exception:
+            pass
+    try:
+        f = ImageFont.load_default(size=size)
+    except TypeError:
+        f = ImageFont.load_default()
     _FONT_CACHE[size] = f
     return f
 
@@ -1161,6 +1219,10 @@ def build_memory_for_video(
         max_new_tokens=selfread_max_new_tokens,
     )
     selfread_sec = round(time.perf_counter() - t0, 4)
+
+    raw_root = out_root / "selfread_raw"
+    raw_root.mkdir(parents=True, exist_ok=True)
+    (raw_root / f"{vid}.txt").write_text(str(selfread_raw or ""), encoding="utf-8")
 
     # 4) per-slot: dump per-session keyframes; for EACH keyframe render
     cards_root  = out_root / "cards"  / vid    # final pool entries: total_kf_budget cards

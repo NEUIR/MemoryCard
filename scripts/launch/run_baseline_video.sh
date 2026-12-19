@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LMMS_EVAL_ROOT="${LMMS_EVAL_ROOT:-/path/to/lmms-eval}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MEMORYCARD_ROOT="${MEMORYCARD_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
+LMMS_EVAL_ROOT="${LMMS_EVAL_ROOT:-${MEMORYCARD_ROOT}}"
+MODEL_NAME="${MODEL_NAME:-qwen3_vl}"
 PRETRAINED="${PRETRAINED:-/path/to/Qwen3-VL-8B-Instruct}"
 OUTPUT_PATH="${OUTPUT_PATH:-/path/to/output/eval_logs}"
 LOG_SUFFIX="${LOG_SUFFIX:-qwen3_vl_8b_video_videomme}"
@@ -25,7 +28,7 @@ accelerate launch \
   --num_processes "${NUM_PROCESSES}" \
   --main_process_port "${MAIN_PORT}" \
   -m lmms_eval \
-  --model qwen3_vl \
+  --model "${MODEL_NAME}" \
   --model_args "pretrained=${PRETRAINED},max_num_frames=${MAX_NUM_FRAMES},frame_mode=video" \
   --task "${TASK_NAME}" \
   --batch_size "${BATCH_SIZE}" \
