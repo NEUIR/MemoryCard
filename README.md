@@ -1,16 +1,23 @@
-# MemoryCard Project Page
+# MemoryCard Project Page (EMNLP 2026 Main)
 
-A responsive, dependency-free static project page for:
+Official static project page for:
 
 **MemoryCard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering**
+Published in *Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing (EMNLP 2026 Main)*, pp. 12687–12709 · DOI [`10.18653/2026.emnlp-main.553`](https://doi.org/10.18653/2026.emnlp-main.553) · arXiv [`2606.05917`](https://arxiv.org/abs/2606.05917).
+
+Live URL: **`https://neuir.github.io/MemoryCard/`**
 
 ## Structure
 
 ```text
-MemoryCard-project-page/
-├── index.html
-├── css/styles.css
-├── js/main.js
+MemoryCard (gh-pages)/
+├── index.html          # Main static page (Highwire meta, JSON-LD, Quickstart, Tables, FAQ, Chinese summary, BibTeX)
+├── llms.txt            # Machine-readable Markdown summary for AI assistants and crawlers
+├── sitemap.xml         # XML sitemap
+├── robots.txt          # Crawler directives
+├── .nojekyll           # Disable Jekyll processing
+├── css/styles.css      # Responsive dependency-free styles
+├── js/main.js          # Interactive tabs, lightbox, and clipboard copy helpers
 └── assets/
     ├── figure1-motivation.png
     ├── figure2-framework.png
@@ -25,32 +32,8 @@ MemoryCard-project-page/
 
 ## Preview locally
 
-Open `index.html` directly, or run a local server:
-
 ```bash
 python3 -m http.server 8000
 ```
 
 Then visit `http://localhost:8000`.
-
-## Deploy with GitHub Pages
-
-This project is published from the `gh-pages` branch of
-[`NEUIR/MemoryCard`](https://github.com/NEUIR/MemoryCard).
-
-In **Settings → Pages**, select **Deploy from a branch**, choose `gh-pages`
-and `/ (root)`, then save. The site URL is:
-
-`https://neuir.github.io/MemoryCard/`
-
-## Customize
-
-- Edit paper text and author links in `index.html`.
-- Change colors in the `:root` block of `css/styles.css`.
-- Update benchmark values in `js/main.js` and the static table in `index.html`.
-- Replace the BibTeX entry when the paper receives a proceedings citation.
-
-The page uses no build tool and no third-party JavaScript library. Paper figures and the PDF remain subject to the paper authors' rights; the surrounding webpage code may be adapted for the project.
-## Design notes
-
-The hero uses a two-line desktop title and a custom Memory Card bank illustration, so the paper motivation figure appears only once in the Motivation section.

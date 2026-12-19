@@ -1,0 +1,138 @@
+# MemoryCard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering
+
+> Official project page summary for **MemoryCard** (**EMNLP 2026 Main**, pp. 12687–12709). MemoryCard is a training-free, question-agnostic video-memory framework that self-reads long videos and aligned ASR transcripts into semantic sessions, renders representative keyframes with event-level visual/speech gists and temporal spans into unified image Memory Cards (built once per video), and retrieves 44 mixed-resolution cards (4H+8M+32L, +3.3% visual tokens for 5.5x cards) in chronological order for frozen answering VLMs—delivering up to +21.8% relative accuracy gain and 4.5x faster online QA.
+
+## Canonical Links & Identifiers
+
+- **Official Project Page**: https://neuir.github.io/MemoryCard/
+- **ACL Anthology Paper (EMNLP 2026 Main)**: https://aclanthology.org/2026.emnlp-main.553/
+- **Official PDF**: https://aclanthology.org/2026.emnlp-main.553.pdf
+- **Official Presentation Video**: https://aclanthology.org/2026.emnlp-main.553.mp4
+- **DOI**: https://doi.org/10.18653/2026.emnlp-main.553
+- **arXiv Preprint**: https://arxiv.org/abs/2606.05917
+- **GitHub Code Repository (MIT License)**: https://github.com/NEUIR/MemoryCard
+- **One-Click Zero-GPU Google Colab**: https://colab.research.google.com/github/NEUIR/MemoryCard/blob/main/notebooks/MemoryCard_Quickstart.ipynb
+- **Interactive Hugging Face Space**: https://huggingface.co/spaces/chengpingan/long-video-qa-memory-compression
+- **Author Paper Page (Pengcheng Huang)**: https://passionate11.github.io/papers/memorycard/
+
+## Authors & Venue
+
+- **Venue**: Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing (EMNLP 2026 Main), Budapest, Hungary, October 2026, pp. 12687–12709, ISBN 979-8-89176-459-0.
+- **Authors (exact order)**:
+  1. Qing Yang — School of Computer Science and Engineering, Northeastern University, Shenyang, China
+  2. Pengcheng Huang — School of Computer Science and Engineering, Northeastern University, Shenyang, China (ORCID: https://orcid.org/0009-0006-1236-5500)
+  3. Xinze Li — School of Computer Science and Engineering, Northeastern University, Shenyang, China
+  4. Zhenghao Liu (corresponding author) — School of Computer Science and Engineering, Northeastern University, Shenyang, China
+  5. Yukun Yan — Department of Computer Science and Technology, Institute for AI, Tsinghua University, China
+  6. Yu Gu — School of Computer Science and Engineering, Northeastern University, Shenyang, China
+  7. Ge Yu — School of Computer Science and Engineering, Northeastern University, Shenyang, China
+  8. Gang Li — Digital China Group, Beijing, China
+  9. Maosong Sun — Department of Computer Science and Technology, Institute for AI, Tsinghua University, China; Jiangsu Collaborative Innovation Center for Language Ability, China
+
+## Method Overview (3 Stages)
+
+1. **Stage 1 — Timestamped Speech Extraction**: Extracts audio (`ffmpeg`) and runs `Qwen3-ASR-1.7B` + `Qwen3-ForcedAligner-0.6B` in 30 s chunks to obtain punctuation-merged timestamped utterances.
+2. **Stage 2 — Question-Agnostic Self-Read & Unified Memory Card Rendering (Build Once)**:
+   - `Qwen3-VL-8B-Instruct` self-reads the full video + aligned ASR and segments `[0, T]` into 16–32 contiguous, non-overlapping semantic sessions allocating a pool budget of **128 keyframes**.
+   - ASR segments are assigned to sessions via **strict midpoint membership** (`mid in [start, end)`), eliminating cross-session speech bleed.
+   - Each selected keyframe is rendered into a unified JPEG Memory Card (`slot_XXXX_kf_YY.jpg`) by prepending a **120 px** dark header strip burning in `Slot / KF / Span @ Timestamp`, `Topic` gist, and wrapped `Heard` ASR snippet directly onto the native frame (**zero extra text tokens**).
+3. **Stage 3 — Question-Aware Retrieval, Mixed-Resolution Allocation & Temporal Reordering**:
+   - `LongCLIP-L` retrieves `k_ret = 44` cards per question (`tau = 0.8`).
+   - **Default R4 Allocation (`4H+8M+32L`)**: Top-4 cards at High (`W/2 x H/2`), next-8 at Medium (`W/4 x H/4`), next-32 at Low (`W/8 x H/8`). Total budget is `4 + 8/4 + 32/16 = 8` high-res frame equivalents (**2,852** visual tokens vs **2,760** for 8 uniform high-res frames = **+3.3% tokens** for **5.5x** event cards).
+   - Retrieved multi-resolution cards are restored to **original chronological order** and fed to a completely **frozen** answering VLM (`Qwen2-VL-7B`, `Qwen3-VL-8B`, or `MiniCPM-V-4.5`).
+
+## 30-Second Quickstart Commands
+
+### 1. Zero-GPU Local Synthetic Demo (< 2 sec on CPU)
+```bash
+git clone https://github.com/NEUIR/MemoryCard.git && cd MemoryCard
+pip install -e .
+memorycard-demo
+```
+
+### 2. One-Click Zero-GPU Google Colab
+- Notebook URL: https://colab.research.google.com/github/NEUIR/MemoryCard/blob/main/notebooks/MemoryCard_Quickstart.ipynb
+- Interactive HF Space: https://huggingface.co/spaces/chengpingan/long-video-qa-memory-compression
+
+### 3. Full 3-Step GPU Benchmark Evaluation
+```bash
+bash scripts/launch/run_step1_extract_asr.sh
+bash scripts/launch/run_step2_build_memory.sh
+bash scripts/launch/run_step3_eval_cards.sh
+```
+
+## Verified EMNLP 2026 Experimental Results
+
+### Table 1: Overall Accuracy (%) on Frozen Answering Backbones
+
+| Backbone | Variant | #Frames / Cards | Video-MME Overall | Short (1.3m) | Medium (9m) | Long (41m) | MLVU | LongVideoBench |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen2-VL-7B | Video Input | 8 | 53.0 | 64.1 | 49.3 | 45.6 | 55.6 | 51.0 |
+| Qwen2-VL-7B | Base (Frames) | 8 | 53.7 | 65.0 | 50.7 | 45.3 | 56.9 | 53.5 |
+| **Qwen2-VL-7B** | **+ MemoryCard** | **4+8+32** | **60.5 (+6.8)** | **69.7** | **61.0** | **50.9** | **65.7 (+8.8)** | **58.4 (+4.9)** |
+| Qwen3-VL-8B | Video Input | 8 | 56.6 | 67.7 | 51.7 | 50.3 | 56.9 | 54.8 |
+| Qwen3-VL-8B | Base (Frames) | 8 | 57.4 | 68.8 | 53.1 | 50.2 | 57.2 | 56.3 |
+| **Qwen3-VL-8B** | **+ MemoryCard** | **4+8+32** | **64.7 (+7.3)** | **72.2** | **64.8** | **54.7** | **66.5 (+9.3)** | **60.1 (+3.8)** |
+| MiniCPM-V-4.5 | Video Input | 8 | 59.7 | 68.4 | 58.9 | 51.8 | 58.9 | 56.3 |
+| MiniCPM-V-4.5 | Base (Frames) | 8 | 59.9 | 69.6 | 58.2 | 52.0 | 57.0 | 55.6 |
+| **MiniCPM-V-4.5** | **+ MemoryCard** | **4+8+32** | **67.2 (+7.3)** | **76.0** | **67.6** | **58.0** | **69.4 (+12.4 / +21.8% rel)** | **62.0 (+6.4)** |
+
+### Key Ablations (Qwen3-VL-8B, Tables 2, 3, 7, 12, 13)
+
+- **Component & Rendering Ablations (Video-MME / MLVU / LVB)**:
+  - MemoryCard Full (`4H+8M+32L`): **64.7 / 66.5 / 60.1**
+  - w/o Speech Transcript: `61.3 / 65.9 / 58.8`
+  - w/o Topic Gist: `62.7 / 64.7 / 58.7`
+  - w/o Temporal Span: `63.1 / 65.8 / 59.1`
+  - Unrendered MemoryCard (Table 7): `62.6 / 65.5 / 58.6`
+  - Raw-frame Retrieval + Raw ASR (Table 7): `62.2 / 65.3 / 58.2`
+  - Raw-frame Retrieval only: `60.8 / 64.9 / 57.2`
+- **Resolution Allocation (Table 12)**:
+  - R1 (`8H+0M+0L`, 2,760 visual tokens): `60.4 / 63.5 / 56.6`
+  - R4 / Ours (`4H+8M+32L`, 44 cards, **2,852 tokens = +3.3% budget for 5.5x cards**): **64.7 / 66.5 / 60.1**
+- **Temporal vs Relevance Ordering (Table 13, Video-MME)**:
+  - Qwen3-VL-8B: **64.7** (temporal) vs **61.9** (relevance)
+  - Qwen2-VL-7B: **60.5** (temporal) vs **58.4** (relevance)
+  - MiniCPM-V-4.5: **67.2** (temporal) vs **64.6** (relevance)
+- **Session Construction (Table 3, Video-MME / MLVU / LVB)**:
+  - Adaptive Self-Read: **64.7 / 66.5 / 60.1** vs Uniform-frame (`62.5 / 65.3 / 59.1`), Fixed-length (`63.1 / 66.2 / 58.8`), Shot-based (`63.4 / 65.9 / 61.1`).
+
+### Runtime & Amortization (Tables 5–6, Video-MME, Qwen3-VL-8B)
+
+- **One-time offline construction**: `263.1 s / video` (ASR `32.9 s` + Semantic segmentation `80.3 s` + Gist & keyframe selection `145.2 s` + Card rendering `4.7 s`)
+- **Online per-question latency**: **`8.75 s`** (`47.2 ms` retrieval + `8.7 s` answering) vs **`39.7 s`** Direct Video (**4.5x faster online QA**)
+- **Amortized break-even**: **~9 questions / video**
+
+## 中文速览
+
+MemoryCard（EMNLP 2026 主会，pp. 12687–12709，DOI `10.18653/2026.emnlp-main.553`）由东北大学（NEUIR）、清华大学与神州数码团队提出，是一种**免训练、问题无关（Build Once）**的长视频问答多模态记忆框架。方法先通过 `Qwen3-ASR-1.7B` 与 `ForcedAligner-0.6B` 获取时间戳字幕，再由 `Qwen3-VL-8B-Instruct` 自阅读切分为 16–32 个语义事件并分配 128 张关键帧，将主题摘要、严格中点对齐的语音内容与时间跨度直接渲染进原图顶部 `120 px` 标题条（零额外文本 Token）。问答阶段用 `LongCLIP-L` 检索 44 张卡片，按 `4H+8M+32L` 多分辨率缩放（仅增加 +3.3% 视觉 Token 即可覆盖 5.5× 事件卡片）并恢复原始时序顺序输入冻结的 VLM。在 Video-MME、MLVU、LongVideoBench 三个基准上显著提升 `Qwen2-VL-7B`、`Qwen3-VL-8B` 和 `MiniCPM-V-4.5`（MLVU 最高达 69.4，相对提升 +21.8%），在线单题延迟仅 8.75 s（较直接视频输入 39.7 s 提速 4.5×，约 9 题摊平构库成本）。
+
+## Official EMNLP 2026 Main BibTeX
+
+```bibtex
+@inproceedings{yang-etal-2026-memorycard,
+    title = "{M}emory{C}ard: Topic-Aware Multi-Modal Clue Compression for Long-Video Question Answering",
+    author = "Yang, Qing  and
+      Huang, Pengcheng  and
+      Li, Xinze  and
+      Liu, Zhenghao  and
+      Yan, Yukun  and
+      Gu, Yu  and
+      Yu, Ge  and
+      Li, Gang  and
+      Sun, Maosong",
+    editor = "Lee, Hung-Yi  and
+      Dev, Sunipa  and
+      Li, Junyi Jessy  and
+      Elliott, Desmond",
+    booktitle = "Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing",
+    month = oct,
+    year = "2026",
+    address = "Budapest, Hungary",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.emnlp-main.553/",
+    doi = "10.18653/2026.emnlp-main.553",
+    pages = "12687--12709",
+    ISBN = "979-8-89176-459-0"
+}
+```

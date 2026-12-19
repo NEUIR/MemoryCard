@@ -95,7 +95,7 @@ selectResultTab(resultTabs[0]);
 
 const menuButton = document.querySelector('.menu-button');
 const navLinks = document.querySelector('.nav-links');
-const mobileMenu = window.matchMedia('(max-width: 860px)');
+const mobileMenu = window.matchMedia('(max-width: 920px)');
 
 function setMenuState(open, restoreFocus = false) {
   const isOpen = mobileMenu.matches && open;
@@ -206,18 +206,39 @@ exampleTabs.forEach(tab => tab.addEventListener('click', () => selectExampleTab(
 bindTabKeyboard(exampleTabs, selectExampleTab);
 
 const toast = document.querySelector('#toast');
-document.querySelector('#copy-bibtex').addEventListener('click', async () => {
-  const text = document.querySelector('#bibtex-code').textContent;
+let toastTimeout;
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
     const area = document.createElement('textarea');
     area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
     document.body.appendChild(area);
     area.select();
     document.execCommand('copy');
     area.remove();
   }
-  toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+document.querySelectorAll('[data-copy-target]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const target = document.querySelector(button.dataset.copyTarget);
+    if (!target) return;
+    await copyText(target.textContent.trim());
+    const original = button.textContent;
+    button.textContent = 'Copied';
+    setTimeout(() => { button.textContent = original; }, 1400);
+    showToast(button.dataset.copyLabel || 'Copied to clipboard');
+  });
 });
